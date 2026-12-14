@@ -1,0 +1,110 @@
+package ban.chat;
+
+import com.google.gson.*;
+import java.io.IOException;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.slf4j.LoggerFactory;
+
+final class Store {
+  static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+  private static final ExecutorService writer =
+      Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().factory());
+  static volatile String error = "";
+
+  static class Options {
+    boolean chatButton = true,
+        markdown = true,
+        sound = true,
+        popups = true,
+        counter = true,
+        heads = true,
+        hideChat,
+        discreet,
+        compact;
+    int cooldownMillis = 1500, maxMessages = 1000, popupSeconds = 5, theme;
+    List<String> quick =
+        new ArrayList<>(List.of("Привет!", "Сейчас подойду", "Спасибо ♥", "Минутку", "Где ты?"));
+    List<String> mask = new ArrayList<>();
+    Voice.Options voice = new Voice.Options();
+  }
+
+  static class Book {
+    boolean pmMessengerImported;
+    String command = "msg", selected = "", incoming = "", outgoing = "";
+    List<String> patterns = new ArrayList<>();
+    Map<String, ThreadData> threads = new LinkedHashMap<>();
+
+    ThreadData thread(String name) {
+      return threads.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> new ThreadData(name));
+    }
+  }
+
+  static class ThreadData {
+    String name, draft = "";
+    int unread;
+    boolean pinned, muted, archived;
+    List<Message> messages = new ArrayList<>();
+
+    ThreadData(String name) {
+      this.name = name;
+    }
+
+    long last() {
+      return messages.isEmpty() ? 0 : messages.getLast().time;
+    }
+  }
+
+  static class Message {
+    long time = System.currentTimeMillis();
+    String text;
+    boolean out, pending, star, failed;
+
+    Message(String text, boolean out, boolean pending) {
+      this.text = text;
+      this.out = out;
+      this.pending = pending;
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  static <T> T load(Path file, T fallback) {
+    if (Files.exists(file))
+      try {
+        return Objects.requireNonNull(
+            (T) JSON.fromJson(Files.readString(file), fallback.getClass()));
+      } catch (Exception ex) {
+        error = "Ошибка чтения " + file.getFileName();
+        LoggerFactory.getLogger("BanChat").warn(error, ex);
+        try {
+          Files.copy(
+              file, file.resolveSibling(file.getFileName() + ".bak-" + System.currentTimeMillis()));
+        } catch (IOException e) {
+          throw new IllegalStateException(e);
+        }
+      }
+    return fallback;
+  }
+
+  static void save(Path file, Object value) {
+    String data = JSON.toJson(value);
+    writer.submit(
+        () -> {
+          try {
+            Files.createDirectories(file.getParent());
+            Path tmp = Files.createTempFile(file.getParent(), "ban", ".tmp");
+            Files.writeString(tmp, data);
+            Files.move(
+                tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+          } catch (IOException e) {
+            error = "Не удалось сохранить " + file.getFileName();
+            LoggerFactory.getLogger("BanChat").warn(error, e);
+          }
+        });
+  }
+
+  static void stop() {
+    writer.close();
+  }
+}

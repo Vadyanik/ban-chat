@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"banchat-gametest","version":"1","environment":"client","entrypoints":{"fabric-client-gametest":["ban.chat.UiTest"]}}

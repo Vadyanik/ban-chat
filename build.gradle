@@ -1,0 +1,42 @@
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
+version = '1.1.0'
+group = 'ban.chat'
+repositories { mavenCentral() }
+dependencies {
+    minecraft 'com.mojang:minecraft:26.3'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.169.0+26.3'
+}
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
+tasks.register('parserTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ban.chat.ParserTest'
+    enableAssertions = true
+}
+test {
+    dependsOn parserTest
+    exclude "ban/chat/ParserTest.class" // Executed above as a standalone assertion suite.
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'banchat-gametest'
+        enableGameTests = false
+        enableClientGameTests = true
+    }
+}
+if (project.hasProperty("compatMods")) {
+    dependencies { gametestRuntimeOnly fileTree(project.property("compatMods")) { include "*.jar" } }
+}
+tasks.register('migrationTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ban.chat.LegacyImportTest'
+    enableAssertions = true
+}
+test {
+    dependsOn migrationTest
+    exclude 'ban/chat/LegacyImportTest.class'
+}
