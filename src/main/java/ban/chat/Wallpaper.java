@@ -37,7 +37,8 @@ final class Wallpaper {
     );
 
     private static final BufferedImage GRADIENT = makeGradient();
-    private static final BufferedImage PATTERN = makePattern();
+    private static BufferedImage pattern;
+    private static double patternZoom;
 
     private Wallpaper() {}
 
@@ -49,7 +50,12 @@ final class Wallpaper {
             canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                 RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             canvas.drawImage(GRADIENT, x, y, w, h, null);
-            canvas.setPaint(new TexturePaint(PATTERN, new Rectangle(x, y, TILE_WIDTH, TILE_HEIGHT)));
+            double zoom = Math.abs(g.getTransform().getScaleX());
+            if (pattern == null || patternZoom != zoom) {
+                pattern = makePattern(zoom);
+                patternZoom = zoom;
+            }
+            canvas.setPaint(new TexturePaint(pattern, new Rectangle(x, y, TILE_WIDTH, TILE_HEIGHT)));
             canvas.fillRect(x, y, w, h);
         } finally {
             canvas.dispose();
@@ -92,10 +98,13 @@ final class Wallpaper {
         return image;
     }
 
-    private static BufferedImage makePattern() {
-        BufferedImage image = new BufferedImage(TILE_WIDTH, TILE_HEIGHT, BufferedImage.TYPE_INT_ARGB);
+    private static BufferedImage makePattern(double zoom) {
+        BufferedImage image = new BufferedImage((int) Math.round(TILE_WIDTH * zoom),
+            (int) Math.round(TILE_HEIGHT * zoom), BufferedImage.TYPE_INT_ARGB);
         Graphics2D tile = image.createGraphics();
         try {
+            tile.scale(zoom, zoom);
+            tile.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             tile.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             tile.setStroke(new BasicStroke(1.05f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             Random random = new Random(4102L);

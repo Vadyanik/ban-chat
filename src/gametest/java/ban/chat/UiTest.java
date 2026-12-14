@@ -8,11 +8,25 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
 
 public class UiTest implements FabricClientGameTest {
+  static void clickSmile(Inbox i) {
+    i.mouseClicked(
+        new net.minecraft.client.input.MouseButtonEvent(
+            (double) i.desktop.smileX / i.desktop.scale,
+            (double) i.desktop.smileY / i.desktop.scale,
+            new net.minecraft.client.input.MouseButtonInfo(MOUSE_BUTTON_LEFT, 0)),
+        false);
+    if (FabricLoader.getInstance().isModLoaded("symbol-chat") && i.symbols == null)
+      throw new AssertionError("Symbol Chat panel did not open");
+  }
+
   public void runTest(ClientGameTestContext c) {
     c.waitTicks(6);
+    c.getInput().resizeWindow(1920, 1080);
+    c.waitTicks(4);
     c.runOnClient(
         mc -> {
           opts.sound = opts.popups = false;
+          opts.style = 1;
           game("[Notch ➜ Вы]: Уже у портала");
           game("[jeb_ ➜ Вы]: Где вы?");
           game("[13:49:23] ✉✉✉ [surqq ➜ Вы]: дарова кстати я тебя видел");
@@ -33,34 +47,36 @@ public class UiTest implements FabricClientGameTest {
           if (!i.input.getValue().equals("Буду через минуту\nЖди меня")) throw new AssertionError();
         });
     c.waitTicks(35);
-    c.takeScreenshot("telegram");
+    c.takeScreenshot("discord");
+    c.runOnClient(mc -> ((Inbox) mc.gui.screen()).toggle("menu"));
+    c.waitTicks(4);
+    c.takeScreenshot("discord_menu");
     c.runOnClient(
         mc -> {
-          opts.theme = 1;
+          ((Inbox) mc.gui.screen()).closePopup();
+        });
+    c.waitTicks(3);
+    c.runOnClient(mc -> clickSmile((Inbox) mc.gui.screen()));
+    c.waitTicks(6);
+    c.takeScreenshot("discord_symbols");
+    c.runOnClient(
+        mc -> {
+          opts.style = 0;
           var i = (Inbox) mc.gui.screen();
+          i.closePopup();
           i.choose("surqq");
         });
     c.waitTicks(6);
-    c.takeScreenshot("discord");
-    c.runOnClient(
-        mc -> {
-          opts.theme = 0;
-          var i = (Inbox) mc.gui.screen();
-          i.choose("surqq");
-        });
+    c.takeScreenshot("telegram");
+    c.runOnClient(mc -> ((Inbox) mc.gui.screen()).toggle("menu"));
     c.waitTicks(4);
+    c.takeScreenshot("telegram_menu");
     c.runOnClient(
         mc -> {
-          var i = (Inbox) mc.gui.screen();
-          i.mouseClicked(
-              new net.minecraft.client.input.MouseButtonEvent(
-                  (double)i.desktop.smileX/i.desktop.scale,
-                  (double)i.desktop.smileY/i.desktop.scale,
-                  new net.minecraft.client.input.MouseButtonInfo(MOUSE_BUTTON_LEFT, 0)),
-              false);
-          if (FabricLoader.getInstance().isModLoaded("symbol-chat") && i.symbols == null)
-            throw new AssertionError();
+          ((Inbox) mc.gui.screen()).closePopup();
         });
+    c.waitTicks(3);
+    c.runOnClient(mc -> clickSmile((Inbox) mc.gui.screen()));
     c.waitTicks(6);
     c.takeScreenshot("symbols");
     c.runOnClient(
@@ -79,15 +95,52 @@ public class UiTest implements FabricClientGameTest {
               throw new AssertionError("Symbol insertion failed");
           }
           var p = new Preferences(i);
-          p.tab = 1;
           mc.gui.setScreen(p);
         });
     c.waitTicks(6);
-    c.takeScreenshot("voice");
+    c.takeScreenshot("settings_telegram");
+    c.runOnClient(
+        mc -> {
+          opts.style = 1;
+          var p = (Preferences) mc.gui.screen();
+          p.page(0);
+        });
+    c.waitTicks(6);
+    c.takeScreenshot("settings_discord");
+    c.runOnClient(mc -> ((Preferences) mc.gui.screen()).page(3));
+    c.waitTicks(6);
+    c.takeScreenshot("settings_voice");
+    c.getInput().resizeWindow(854, 480);
+    c.waitTicks(4);
+    c.takeScreenshot("settings_small");
     c.runOnClient(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
     c.waitTicks(3);
     try (var world = c.worldBuilder().create()) {
       c.waitFor(mc -> mc.player != null && mc.gui.screen() == null, 600);
+      c.getInput().resizeWindow(1920, 1080);
+      c.waitTicks(4);
+      c.runOnClient(
+          mc -> {
+            opts.popups = true;
+            opts.style = 1;
+            game("[Notch ➜ Вы]: Заходи на спавн, покажу новую ферму");
+            if (until < System.currentTimeMillis() || !noticeFrom.equals("Notch"))
+              throw new AssertionError("Banner state " + notice + " / " + noticeFrom + " / " + opts.popups);
+          });
+      c.waitTicks(5);
+      c.takeScreenshot("hud_discord");
+      c.getInput().pressKey(KEY_T);
+      c.waitTicks(5);
+      c.takeScreenshot("chat_button");
+      c.getInput().pressKey(KEY_ESCAPE);
+      c.runOnClient(
+          mc -> {
+            opts.style = 0;
+            game("[jeb_ ➜ Вы]: Telegram-уведомление");
+          });
+      c.waitTicks(5);
+      c.takeScreenshot("hud_telegram");
+      c.runOnClient(mc -> opts.popups = false);
       if (FabricLoader.getInstance().isModLoaded("voicechat")) {
         c.waitTicks(35);
         var result = new java.util.concurrent.atomic.AtomicReference<String>();

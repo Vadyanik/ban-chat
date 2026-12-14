@@ -23,9 +23,9 @@ final class Store {
         hideChat,
         discreet,
         compact;
-    int cooldownMillis = 1500, maxMessages = 1000, popupSeconds = 5, theme;
-    List<String> quick =
-        new ArrayList<>(List.of("Привет!", "Сейчас подойду", "Спасибо ♥", "Минутку", "Где ты?"));
+    int cooldownMillis = 1500, maxMessages = 1000, popupSeconds = 5;
+    /** 0 — Telegram, 1 — Discord. Replaces the old "theme" key, so everyone starts on Discord. */
+    int style = 1;
     List<String> mask = new ArrayList<>();
     Voice.Options voice = new Voice.Options();
   }

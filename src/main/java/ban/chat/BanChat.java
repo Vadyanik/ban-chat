@@ -33,7 +33,7 @@ public final class BanChat implements ClientModInitializer {
   static Path file;
   static Heads heads;
   static boolean dirty;
-  static String notice = "";
+  static String notice = "", noticeFrom = "";
   static long nextSend;
   static KeyMapping key;
   static Message lastCommand;
@@ -67,6 +67,7 @@ public final class BanChat implements ClientModInitializer {
 
   static void status(String s) {
     notice = s;
+    noticeFrom = "";
     until = System.currentTimeMillis() + Math.clamp(opts.popupSeconds, 2, 30) * 1000L;
   }
 
@@ -142,8 +143,10 @@ public final class BanChat implements ClientModInitializer {
       if (!(mc().gui.screen() instanceof Inbox i && i.reading(t))) {
         t.unread++;
         if (!t.muted) {
-          if (opts.popups)
-            status(opts.discreet ? "Новое личное сообщение" : t.name + "   " + filtered(r.text()));
+          if (opts.popups) {
+            status(opts.discreet ? "Новое личное сообщение" : filtered(r.text()));
+            if (!opts.discreet) noticeFrom = t.name;
+          }
           if (opts.sound)
             mc().getSoundManager()
                 .play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f));
@@ -174,10 +177,7 @@ public final class BanChat implements ClientModInitializer {
           if (screen instanceof ChatScreen && opts.chatButton)
             Screens.getWidgets(screen)
                 .add(
-                    Button.builder(
-                            Component.literal("ЛС"), button -> client.gui.setScreen(new Inbox()))
-                        .bounds(w - 36, 5, 30, 18)
-                        .build());
+                    new Sprite.ChatButton(4, 4, () -> client.gui.setScreen(new Inbox())));
         });
     ClientPlayConnectionEvents.JOIN.register(
         (listener, sender, client) -> {
@@ -277,20 +277,7 @@ public final class BanChat implements ClientModInitializer {
           if (mc().gui.screen() instanceof Inbox) return;
           int n =
               book.threads.values().stream().filter(t -> !t.muted).mapToInt(t -> t.unread).sum();
-          int x = g.guiWidth() - 6;
-          if (opts.counter && n > 0 && !(mc().gui.screen() instanceof ChatScreen)) {
-            String s = key.getTranslatedKeyMessage().getString() + "  •  " + n;
-            int w = mc().font.width(s);
-            g.fill(x - w - 12, 6, x, 24, 0xf018333c);
-            g.text(mc().font, s, x - w - 6, 11, 0xff80f0d0, false);
-          }
-          if (until > System.currentTimeMillis()) {
-            String s = mc().font.plainSubstrByWidth(notice, Math.min(240, x - 24));
-            int left = x - mc().font.width(s) - 14;
-            g.fill(left, 29, x, 49, 0xf0121f2d);
-            g.fill(left, 29, left + 2, 49, 0xff61dfc3);
-            g.text(mc().font, s, left + 7, 35, 0xfff0fcff, false);
-          }
+          Sprite.hud(g, n, opts.counter && n > 0 && !(mc().gui.screen() instanceof ChatScreen));
         });
   }
 }

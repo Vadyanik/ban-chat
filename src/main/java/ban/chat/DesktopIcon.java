@@ -79,6 +79,32 @@ final class DesktopIcon {
                 case "down" -> icon.draw(polyline(5, 9, 12, 16, 19, 9));
                 case "bell" -> bell(icon, false);
                 case "user" -> user(icon);
+                case "palette" -> {
+                    icon.draw(new Path2D.Double(new java.awt.geom.Arc2D.Double(3, 3, 18, 18, 300, 300, java.awt.geom.Arc2D.OPEN)));
+                    icon.draw(new Ellipse2D.Double(13, 13, 5, 5));
+                    dot(icon, 8, 10, 1.5);
+                    dot(icon, 12, 7, 1.5);
+                    dot(icon, 16.5, 9, 1.5);
+                }
+                case "lock" -> {
+                    icon.draw(new RoundRectangle2D.Double(5, 10.5, 14, 10, 3, 3));
+                    icon.draw(new java.awt.geom.Arc2D.Double(8, 3.5, 8, 12, 0, 180, java.awt.geom.Arc2D.OPEN));
+                    line(icon, 8, 9.5, 8, 10.5);
+                    line(icon, 16, 9.5, 16, 10.5);
+                    dot(icon, 12, 15.5, 1.4);
+                }
+                case "mic" -> {
+                    icon.draw(new RoundRectangle2D.Double(9, 3, 6, 11, 6, 6));
+                    icon.draw(new java.awt.geom.Arc2D.Double(5.5, 5, 13, 12, 180, 180, java.awt.geom.Arc2D.OPEN));
+                    line(icon, 12, 17, 12, 21);
+                    line(icon, 8.5, 21, 15.5, 21);
+                }
+                case "server" -> {
+                    icon.draw(new RoundRectangle2D.Double(4, 4, 16, 7, 3, 3));
+                    icon.draw(new RoundRectangle2D.Double(4, 13, 16, 7, 3, 3));
+                    dot(icon, 8, 7.5, 1.2);
+                    dot(icon, 8, 16.5, 1.2);
+                }
                 default -> { }
             }
         } finally {

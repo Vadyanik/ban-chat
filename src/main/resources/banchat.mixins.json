@@ -1,1 +1,1 @@
-{"required":true,"package":"ban.chat.mixin","client":["ComposerAccess","SelectionAccess"]}
+{"required":true,"package":"ban.chat.mixin","client":["ComposerAccess","SelectionAccess","EditBoxAccess"]}

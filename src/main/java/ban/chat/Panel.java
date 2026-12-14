@@ -81,11 +81,6 @@ abstract class Panel extends Screen {
     }
   }
 
-  void icon(int x, int y, Glyph glyph, String tip, boolean on, Runnable action) {
-    boolean over = hit(x - 10, y - 10, 20, 20, tip, action, null);
-    glyph.draw(this, x - 6, y - 6, over ? FG : on ? accent : MUTED);
-  }
-
   static final FontDescription UI =
       new FontDescription.Resource(Identifier.fromNamespaceAndPath("banchat", "ui"));
 
@@ -145,6 +140,11 @@ abstract class Panel extends Screen {
 
   abstract void paint();
 
+  /** Screens drawn entirely on a {@link Canvas}: text widgets stay functional but invisible. */
+  boolean custom() {
+    return false;
+  }
+
   @Override
   public void extractBackground(GuiGraphicsExtractor gg, int x, int y, float d) {}
 
@@ -155,31 +155,43 @@ abstract class Panel extends Screen {
     my = y;
     hits.clear();
     hint = "";
+    if (custom()) {
+      paint();
+      List<net.minecraft.client.gui.components.AbstractWidget> hidden = new ArrayList<>();
+      for (var widget : children())
+        if ((widget instanceof EditBox
+                || widget instanceof net.minecraft.client.gui.components.MultiLineEditBox)
+            && widget instanceof net.minecraft.client.gui.components.AbstractWidget w
+            && w.visible) {
+          w.visible = false;
+          hidden.add(w);
+        }
+      super.extractRenderState(gg, x, y, d);
+      hidden.forEach(w -> w.visible = true);
+      return;
+    }
     accent =
-        switch (opts.theme) {
+        switch (opts.style) {
           case 1 -> 0xff8795ff;
           case 2 -> 0xffffbe80;
           default -> 0xff64b5ef;
         };
     tint =
-        switch (opts.theme) {
+        switch (opts.style) {
           case 1 -> 0xff5865f2;
           case 2 -> 0xff5e4035;
           default -> 0xff2b5278;
         };
     rect(0, 0, width, height, 0xa0050a12);
     tile(l - 1, top - 1, r - l + 2, b - top + 2, 0xff415064);
-    rect(l, top, r - l, b - top, opts.theme == 1 ? 0xff313338 : PAPER);
+    rect(l, top, r - l, b - top, opts.style == 1 ? 0xff313338 : PAPER);
     paint();
-    Inbox desk=this instanceof Inbox i && i.desktop!=null?i:null;
-    if(desk!=null){desk.search.visible=false;desk.input.visible=false;}
     for (var widget : children())
       if (widget instanceof EditBox f && f.visible) {
         rounded(f.getX() - 5, f.getY() - 5, f.getWidth() + 10, 18, 8, INK);
         if (f.isFocused()) rect(f.getX(), f.getY() + 12, f.getWidth(), 1, accent);
       }
     super.extractRenderState(gg, x, y, d);
-    if(desk!=null){desk.search.visible=true;desk.input.visible=desk.active!=null;}
     String msg =
         Store.error.isEmpty() ? System.currentTimeMillis() < until ? notice : "" : Store.error;
     if (!hint.isEmpty() || !msg.isEmpty()) {
