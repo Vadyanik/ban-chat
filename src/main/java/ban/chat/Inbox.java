@@ -32,8 +32,7 @@ final class Inbox extends Panel {
   Desktop desktop;
   void rebuild(){rebuildWidgets();}
   String presence(String name){
-    if(online(name))return "в сети";
-    return Objects.requireNonNullElse(PepeLand.status(name),PepeLand.connected()?"нет в Tab":"не в сети");
+    return Presence.describe(name);
   }
   Inbox() {
     active = book.threads.get(book.selected);
@@ -66,7 +65,7 @@ final class Inbox extends Panel {
             l + 26,
             top + 7,
             split - l - 33,
-            mode == 1 ? "Ник игрока" : discord() ? "Найти беседу" : "Поиск",
+            mode == 1 ? "Ник игрока" : "Найти беседу",
             query,
             48);
     search.setResponder(
@@ -85,17 +84,13 @@ final class Inbox extends Panel {
                 .setTextColor(FG)
                 .setPlaceholder(
                     Component.literal(
-                        discord() && active != null
-                            ? "Написать @" + active.name
-                            : "Написать сообщение…"))
+                        active != null ? "Написать @" + active.name : "Написать сообщение…"))
                 .build(
                     font,
                     r - split - 80,
                     30,
                     Component.literal(
-                        discord() && active != null
-                            ? "Написать @" + active.name
-                            : "Написать сообщение…")));
+                        active != null ? "Написать @" + active.name : "Написать сообщение…")));
     input.setCharacterLimit(4096);
     input.setValue(active == null ? "" : active.draft);
     input.setValueListener(
@@ -120,7 +115,8 @@ final class Inbox extends Panel {
     active.archived = false;
     book.selected = name.toLowerCase(Locale.ROOT);
     dirty = true;
-    scroll = mode = offset = 0;
+    scroll = offset = 0;
+    if (mode != 3) mode = 0;
     stars = false;
     query = "";
     rebuildWidgets();
@@ -182,6 +178,12 @@ final class Inbox extends Panel {
     rebuildWidgets();
   }
 
+  void friends() {
+    mode = mode == 3 ? 0 : 3;
+    offset = 0;
+    search.setValue("");
+  }
+
   void archive() {
     mode = mode == 2 ? 0 : 2;
     offset = 0;
@@ -192,9 +194,6 @@ final class Inbox extends Panel {
     minecraft.gui.setScreen(new Preferences(this));
   }
 
-  boolean discord() {
-    return opts.style == 1;
-  }
 
   static boolean contains(String value, String q) {
     return value.toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT));
@@ -305,6 +304,16 @@ final class Inbox extends Panel {
             .sorted(String.CASE_INSENSITIVE_ORDER)
             .map(ThreadData::new)
             .forEach(rows::add);
+    } else if (mode == 3) {
+      // online first (here, then elsewhere), then by when they were last online
+      book.friends.stream()
+          .filter(n -> !n.equalsIgnoreCase(self()) && (query.isBlank() || contains(n, query)))
+          .map(n -> book.threads.getOrDefault(n.toLowerCase(Locale.ROOT), new ThreadData(n)))
+          .sorted(
+              Comparator.comparingInt((ThreadData t) -> Presence.state(t.name).ordinal())
+                  .thenComparing(Comparator.comparingLong((ThreadData t) -> Presence.lastSeen(t.name)).reversed())
+                  .thenComparing(t -> t.name, String.CASE_INSENSITIVE_ORDER))
+          .forEach(rows::add);
     } else
       book.threads.values().stream()
           .filter(t -> t.archived == (mode == 2))

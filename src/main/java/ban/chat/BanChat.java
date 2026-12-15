@@ -122,6 +122,7 @@ public final class BanChat implements ClientModInitializer {
     if (r == null || !valid(r.peer()) || r.peer().equalsIgnoreCase(self())) return true;
     ThreadData t = book.thread(r.peer());
     dirty = true;
+    if (!r.outgoing() && !local) Presence.seenNow(r.peer());
     if (r.outgoing() && !local) {
       for (Message m : t.messages)
         if (m.pending
@@ -156,8 +157,19 @@ public final class BanChat implements ClientModInitializer {
     return !opts.hideChat;
   }
 
+  /** A private message was sent a moment ago and its delivery is not confirmed yet. */
+  static boolean pmPending() {
+    return lastCommand != null
+        && lastCommand.pending
+        && System.currentTimeMillis() - lastCommand.time < 4000;
+  }
+
+  /** Output of the mod's own /friend list or /find: read it and keep it out of chat. */
+  static boolean own(Component msg) {
+    return Friends.receive(msg) || PepeLand.receive(msg.getString(), pmPending());
+  }
+
   static boolean game(String line) {
-    if (PepeLand.receive(line)) return true;
     var r = PmParser.template(line, book.incoming, false);
     if (r == null) r = PmParser.template(line, book.outgoing, true);
     if (r == null) r = PmParser.parse(line, self(), book.patterns);
@@ -182,6 +194,7 @@ public final class BanChat implements ClientModInitializer {
     ClientPlayConnectionEvents.JOIN.register(
         (listener, sender, client) -> {
           PepeLand.join(listener);
+          Friends.reset();
           String addr =
               client.getCurrentServer() != null
                   ? client.getCurrentServer().ip
@@ -207,6 +220,7 @@ public final class BanChat implements ClientModInitializer {
           book = new Book();
           Voice.reset();
           PepeLand.reset();
+          Friends.reset();
           lastCommand = null;
           nextSend = 0;
           until = 0;
@@ -223,14 +237,18 @@ public final class BanChat implements ClientModInitializer {
             if (c.player != null && c.gui.screen() == null) c.gui.setScreen(new Inbox());
           Voice.tick();
           PepeLand.tick();
-          if (++ticks % 40 == 0) save();
+          Friends.tick();
+          Site.tick();
+          if (++ticks % 40 == 0) {
+            Presence.tick();
+            save();
+          }
         });
     ClientReceiveMessageEvents.ALLOW_GAME.register(
         (msg, overlay) -> {
           if (overlay) return true;
-          if (lastCommand != null
-              && lastCommand.pending
-              && System.currentTimeMillis() - lastCommand.time < 4000
+          if (own(msg)) return false;
+          if (pmPending()
               && (msg.getContents()
                           instanceof net.minecraft.network.chat.contents.TranslatableContents tr
                       && tr.getKey().equals("argument.entity.notfound.player")
@@ -258,12 +276,14 @@ public final class BanChat implements ClientModInitializer {
                 && tr.getArgs()[1] instanceof Component content) body = content.getString();
             return accept(new PmParser.Result(peer, body, out), false);
           }
+          if (signed == null && own(msg)) return false;
           return signed != null || game(msg.getString());
         });
     ClientSendMessageEvents.COMMAND.register(
         cmd -> {
           // Automatic /find must leave private-message error tracking intact.
           if (PepeLand.sending) return;
+          Friends.typed(cmd);
           lastCommand = null;
           String[] parts = cmd.split(" +", 3);
           if (parts.length == 3

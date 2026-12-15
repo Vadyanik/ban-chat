@@ -24,8 +24,6 @@ final class Store {
         discreet,
         compact;
     int cooldownMillis = 1500, maxMessages = 1000, popupSeconds = 5;
-    /** 0 — Telegram, 1 — Discord. Replaces the old "theme" key, so everyone starts on Discord. */
-    int style = 1;
     List<String> mask = new ArrayList<>();
     Voice.Options voice = new Voice.Options();
   }
@@ -35,6 +33,10 @@ final class Store {
     String command = "msg", selected = "", incoming = "", outgoing = "";
     List<String> patterns = new ArrayList<>();
     Map<String, ThreadData> threads = new LinkedHashMap<>();
+    /** Friends from /friend list, as the server spells the nicks. */
+    List<String> friends = new ArrayList<>();
+    /** Last known presence per player, keyed by lower-case nick. */
+    Map<String, Seen> seen = new HashMap<>();
 
     ThreadData thread(String name) {
       return threads.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> new ThreadData(name));
@@ -54,6 +56,17 @@ final class Store {
     long last() {
       return messages.isEmpty() ? 0 : messages.getLast().time;
     }
+  }
+
+  static class Seen {
+    /** Epoch ms when the player was last known to be online; 0 if never. */
+    long last;
+    /** Server the player was on at {@link #at}, or null if they were offline then. */
+    String server;
+    /** Epoch ms when {@link #server} was learned; 0 if the state was never learned. */
+    long at;
+    /** Who told us: tab, site, friends or find. */
+    String source;
   }
 
   static class Message {

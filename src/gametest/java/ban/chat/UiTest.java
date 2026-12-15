@@ -26,7 +26,6 @@ public class UiTest implements FabricClientGameTest {
     c.runOnClient(
         mc -> {
           opts.sound = opts.popups = false;
-          opts.style = 1;
           game("[Notch ➜ Вы]: Уже у портала");
           game("[jeb_ ➜ Вы]: Где вы?");
           game("[13:49:23] ✉✉✉ [surqq ➜ Вы]: дарова кстати я тебя видел");
@@ -61,18 +60,6 @@ public class UiTest implements FabricClientGameTest {
     c.takeScreenshot("discord_symbols");
     c.runOnClient(
         mc -> {
-          opts.style = 0;
-          var i = (Inbox) mc.gui.screen();
-          i.closePopup();
-          i.choose("surqq");
-        });
-    c.waitTicks(6);
-    c.takeScreenshot("telegram");
-    c.runOnClient(mc -> ((Inbox) mc.gui.screen()).toggle("menu"));
-    c.waitTicks(4);
-    c.takeScreenshot("telegram_menu");
-    c.runOnClient(
-        mc -> {
           ((Inbox) mc.gui.screen()).closePopup();
         });
     c.waitTicks(3);
@@ -98,10 +85,8 @@ public class UiTest implements FabricClientGameTest {
           mc.gui.setScreen(p);
         });
     c.waitTicks(6);
-    c.takeScreenshot("settings_telegram");
     c.runOnClient(
         mc -> {
-          opts.style = 1;
           var p = (Preferences) mc.gui.screen();
           p.page(0);
         });
@@ -122,7 +107,6 @@ public class UiTest implements FabricClientGameTest {
       c.runOnClient(
           mc -> {
             opts.popups = true;
-            opts.style = 1;
             game("[Notch ➜ Вы]: Заходи на спавн, покажу новую ферму");
             if (until < System.currentTimeMillis() || !noticeFrom.equals("Notch"))
               throw new AssertionError("Banner state " + notice + " / " + noticeFrom + " / " + opts.popups);
@@ -133,13 +117,6 @@ public class UiTest implements FabricClientGameTest {
       c.waitTicks(5);
       c.takeScreenshot("chat_button");
       c.getInput().pressKey(KEY_ESCAPE);
-      c.runOnClient(
-          mc -> {
-            opts.style = 0;
-            game("[jeb_ ➜ Вы]: Telegram-уведомление");
-          });
-      c.waitTicks(5);
-      c.takeScreenshot("hud_telegram");
       c.runOnClient(mc -> opts.popups = false);
       if (FabricLoader.getInstance().isModLoaded("voicechat")) {
         c.waitTicks(35);

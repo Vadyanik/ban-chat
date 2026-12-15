@@ -170,21 +170,11 @@ abstract class Panel extends Screen {
       hidden.forEach(w -> w.visible = true);
       return;
     }
-    accent =
-        switch (opts.style) {
-          case 1 -> 0xff8795ff;
-          case 2 -> 0xffffbe80;
-          default -> 0xff64b5ef;
-        };
-    tint =
-        switch (opts.style) {
-          case 1 -> 0xff5865f2;
-          case 2 -> 0xff5e4035;
-          default -> 0xff2b5278;
-        };
+    accent = 0xff8795ff;
+    tint = 0xff5865f2;
     rect(0, 0, width, height, 0xa0050a12);
     tile(l - 1, top - 1, r - l + 2, b - top + 2, 0xff415064);
-    rect(l, top, r - l, b - top, opts.style == 1 ? 0xff313338 : PAPER);
+    rect(l, top, r - l, b - top, 0xff313338);
     paint();
     for (var widget : children())
       if (widget instanceof EditBox f && f.visible) {
