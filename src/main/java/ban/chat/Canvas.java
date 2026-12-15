@@ -33,7 +33,6 @@ abstract class Canvas {
   final Identifier id;
   final int W, H, scale, pw, ph;
   final double zoom;
-  final boolean dc;
   final BufferedImage canvas;
   DynamicTexture texture;
   Graphics2D g;
@@ -46,7 +45,6 @@ abstract class Canvas {
   Canvas(Panel screen, String name) {
     p = screen;
     id = Identifier.fromNamespaceAndPath("banchat", name);
-    dc = opts.style == 1;
     int gui = Math.max(1, mc().getWindow().getGuiScale());
     // Design space: comfortable 760..1920 px wide layout. Physical: exact framebuffer pixels.
     int minScale = Math.max(1, (760 + p.width - 1) / p.width);
@@ -231,17 +229,9 @@ abstract class Canvas {
 
   /** Switch styled after the active theme. */
   void toggle(int xx, int yy, boolean on) {
-    if (dc) {
-      fill(xx, yy, 40, 24, 12, on ? 0x23a55a : 0x80848e);
-      circle(on ? xx + 28 : xx + 12, yy + 12, 9, WHITE);
-      DesktopIcon.draw(g, on ? "check" : "close", on ? xx + 28 : xx + 12, yy + 12, on ? 12 : 10, on ? 0x23a55a : 0x80848e);
-    } else {
-      fill(xx + 2, yy + 5, 34, 14, 7, on ? 0x5288c1 : 0x3d4d5d);
-      circle(on ? xx + 29 : xx + 9, yy + 12, 9, on ? 0x6ab2f2 : 0x17212b);
-      g.setColor(new Color(on ? 0x6ab2f2 : 0x6c7883));
-      g.setStroke(new BasicStroke(2));
-      g.drawOval((on ? xx + 29 : xx + 9) - 8, yy + 4, 16, 16);
-    }
+    fill(xx, yy, 40, 24, 12, on ? 0x23a55a : 0x80848e);
+    circle(on ? xx + 28 : xx + 12, yy + 12, 9, WHITE);
+    DesktopIcon.draw(g, on ? "check" : "close", on ? xx + 28 : xx + 12, yy + 12, on ? 12 : 10, on ? 0x23a55a : 0x80848e);
   }
 
   void tooltip() {
@@ -251,20 +241,19 @@ abstract class Canvas {
     int l = Math.clamp(cx - w / 2, 6, W - w - 6);
     int t = tipArea.y - h - 6;
     if (t < 4) t = tipArea.y + tipArea.height + 6;
-    int bg = dc ? 0x111214 : 0x242f3d;
+    int bg = 0x111214;
     g.setColor(new Color(0x40000000, true));
     g.fillRoundRect(l, t + 2, w, h, 10, 10);
     fill(l, t, w, h, 5, bg);
-    if (dc) {
-      int ax = Math.clamp(cx, l + 8, l + w - 8);
-      boolean below = t > tipArea.y;
-      g.setColor(new Color(bg));
-      g.fillPolygon(
-          new int[] {ax - 5, ax + 5, ax},
-          below ? new int[] {t, t, t - 5} : new int[] {t + h, t + h, t + h + 5},
-          3);
-    }
-    label(s, l + 10, t + 20, -13, dc ? 0xdbdee1 : 0xf5f5f5);
+    int ax = Math.clamp(cx, l + 8, l + w - 8);
+    boolean below = t > tipArea.y;
+    g.setColor(new Color(bg));
+    g.fillPolygon(
+        new int[] {ax - 5, ax + 5, ax},
+        below ? new int[] {t, t, t - 5} : new int[] {t + h, t + h, t + h + 5},
+        3);
+
+    label(s, l + 10, t + 20, -13, 0xdbdee1);
   }
 
   void toast() {
@@ -272,7 +261,7 @@ abstract class Canvas {
     int w = width(s, 14) + 36, h = 40, l = (W - w) / 2, t = H - 150;
     g.setColor(new Color(0x50000000, true));
     g.fillRoundRect(l, t + 3, w, h, 16, 16);
-    fill(l, t, w, h, dc ? 8 : 10, dc ? 0x111214 : 0xe6182533);
-    label(s, l + 18, t + 25, 14, Store.error.isEmpty() ? (dc ? 0xdbdee1 : WHITE) : 0xff8a80);
+    fill(l, t, w, h, 8, 0x111214);
+    label(s, l + 18, t + 25, 14, Store.error.isEmpty() ? 0xdbdee1 : 0xff8a80);
   }
 }

@@ -43,6 +43,19 @@ public final class ParserTest {
     assert PepeLand.parse("Nikolay не в сети").server()==null;
     assert PepeLand.parse("<user> Nikolay не в сети")==null;
     assert PepeLand.parse("[Nikolay ➜ Вы]: Steve не в сети")==null;
+    assert PepeLand.NOT_FOUND.matcher("Игрок не найден").matches();
+    var online = Friends.entry("[18:27:33] ● Pisdk • Постройки 2 [Удалить]");
+    assert online != null && online.name().equals("Pisdk") && "Постройки 2".equals(online.server()) : online;
+    var offline = Friends.entry("○ Anskil_Aina • Был в сети 4 дн. назад [Удалить]");
+    assert offline != null && offline.name().equals("Anskil_Aina") && offline.server() == null : offline;
+    long ago = System.currentTimeMillis() - offline.lastOnline();
+    assert Math.abs(ago - 4 * 86_400_000L) < 60_000 : ago;
+    var minutes = Friends.entry("○ BuHoDeJluE • Был в сети 22 мин. назад");
+    assert minutes != null && Math.abs(System.currentTimeMillis() - minutes.lastOnline() - 22 * 60_000L) < 60_000;
+    var odd = Friends.entry("\ue001 Natono_UwUta \u2027 Постройки 1 [Удалить]");
+    assert odd != null && odd.name().equals("Natono_UwUta") && "Постройки 1".equals(odd.server()) : odd;
+    assert Friends.header("[18:37:40] PepeLand \u2022 Друзья (2 в сети)");
+    assert Friends.header("\ue123 Друзья (2 в сети)");
     System.out.println("ParserTest passed");
   }
 

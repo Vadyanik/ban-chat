@@ -138,7 +138,6 @@ final class Sprite {
   static final Sprite COUNTER = new Sprite("hud_counter"), BANNER = new Sprite("hud_banner");
 
   static void hud(GuiGraphicsExtractor g, int unread, boolean counter) {
-    boolean dc = opts.style == 1;
     int right = g.guiWidth() - 4;
     // Leave room for Symbol Chat's font bar at the top of the open chat.
     int top = mc().gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen ? 24 : 4;
@@ -146,37 +145,35 @@ final class Sprite {
       String keyName = BanChat.key.getTranslatedKeyMessage().getString();
       String num = unread > 99 ? "99+" : String.valueOf(unread);
       int w = (int) Math.ceil((40 + Math.max(20, measure(num, -12) + 10) + 8 + measure(keyName, 12) + 14) / 2.0);
-      COUNTER.draw(g, right - w, top, w, 16, java.util.Objects.hash(unread, keyName, dc, w), gr -> {
+      COUNTER.draw(g, right - w, top, w, 16, java.util.Objects.hash(unread, keyName, w), gr -> {
         int W = w * 2, H = 32;
-        round(gr, 0, 0, W, H, dc ? 8 : 16, dc ? 0xf0111214 : 0xf017212b);
-        DesktopIcon.draw(gr, "chat", 18, 16, 18, dc ? 0xdbdee1 : 0x6ab2f2);
+        round(gr, 0, 0, W, H, 8, 0xf0111214);
+        DesktopIcon.draw(gr, "chat", 18, 16, 18, 0xdbdee1);
         String n = unread > 99 ? "99+" : String.valueOf(unread);
         int bw = Math.max(20, width(gr, n, -12) + 10);
-        round(gr, 32, 6, bw, 20, 10, dc ? 0xfff23f43 : 0xff3e6a99);
+        round(gr, 32, 6, bw, 20, 10, 0xfff23f43);
         label(gr, n, 32 + (bw - width(gr, n, -12)) / 2, 21, -12, 0xffffff);
-        label(gr, keyName, 40 + bw, 21, 12, dc ? 0x949ba4 : 0x7f91a4);
+        label(gr, keyName, 40 + bw, 21, 12, 0x949ba4);
       });
       top += 20;
     }
     if (until > System.currentTimeMillis()) {
       int w = Math.min(190, g.guiWidth() - 8), h = noticeFrom.isEmpty() ? 22 : 34;
       boolean hasHead = !noticeFrom.isEmpty() && opts.heads && heads.get(noticeFrom) != null;
-      BANNER.draw(g, right - w, top, w, h, java.util.Objects.hash(notice, noticeFrom, dc, w, h, hasHead), gr -> {
+      BANNER.draw(g, right - w, top, w, h, java.util.Objects.hash(notice, noticeFrom, w, h, hasHead), gr -> {
         int W = w * 2, H = h * 2;
         gr.setColor(new Color(0x50000000, true));
         gr.fillRoundRect(2, 4, W - 4, H - 4, 16, 16);
-        round(gr, 0, 0, W - 2, H - 4, dc ? 8 : 10, dc ? 0xf8111214 : 0xf817212b);
+        round(gr, 0, 0, W - 2, H - 4, 8, 0xf8111214);
         if (noticeFrom.isEmpty()) {
-          DesktopIcon.draw(gr, "bell", 20, (H - 4) / 2, 18, dc ? 0x5865f2 : 0x6ab2f2);
-          label(gr, cut(gr, notice, 13, W - 50), 38, (H - 4) / 2 + 5, 13, dc ? 0xdbdee1 : 0xf5f5f5);
+          DesktopIcon.draw(gr, "bell", 20, (H - 4) / 2, 18, 0x5865f2);
+          label(gr, cut(gr, notice, 13, W - 50), 38, (H - 4) / 2 + 5, 13, 0xdbdee1);
         } else {
           head(gr, noticeFrom, 12, 12, 40);
-          label(gr, cut(gr, noticeFrom, -14, W - 80), 64, 28, -14, dc ? 0xf2f3f5 : 0xffffff);
+          label(gr, cut(gr, noticeFrom, -14, W - 80), 64, 28, -14, 0xf2f3f5);
           String body = notice.startsWith(noticeFrom) ? notice.substring(noticeFrom.length()).strip() : notice;
-          label(gr, cut(gr, body, 13, W - 80), 64, 50, 13, dc ? 0xb5bac1 : 0x9fb0c1);
-          if (dc) {
-            round(gr, 0, 0, 4, H - 4, 2, 0xff5865f2);
-          }
+          label(gr, cut(gr, body, 13, W - 80), 64, 50, 13, 0xb5bac1);
+          round(gr, 0, 0, 4, H - 4, 2, 0xff5865f2);
         }
       });
     }
@@ -200,11 +197,11 @@ final class Sprite {
 
     @Override
     protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {
-      boolean dc = opts.style == 1, over = isHoveredOrFocused();
+      boolean over = isHoveredOrFocused();
       int unread = book.threads.values().stream().filter(t -> !t.muted).mapToInt(t -> t.unread).sum();
-      sprite.draw(g, getX(), getY(), width, height, java.util.Objects.hash(dc, over, unread), gr -> {
-        round(gr, 0, 0, 44, 32, dc ? 10 : 16, over ? (dc ? 0xff5865f2 : 0xff2b5278) : (dc ? 0xf02b2d31 : 0xf017212b));
-        DesktopIcon.draw(gr, "chat", 22, 16, 20, over ? 0xffffff : dc ? 0xdbdee1 : 0x6ab2f2);
+      sprite.draw(g, getX(), getY(), width, height, java.util.Objects.hash(over, unread), gr -> {
+        round(gr, 0, 0, 44, 32, 10, over ? 0xff5865f2 : 0xf02b2d31);
+        DesktopIcon.draw(gr, "chat", 22, 16, 20, over ? 0xffffff : 0xdbdee1);
         if (unread > 0) {
           gr.setColor(new Color(0xf23f43));
           gr.fillOval(30, 2, 12, 12);
