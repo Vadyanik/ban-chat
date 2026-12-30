@@ -138,10 +138,10 @@ final class Presence {
   static String subtitle(String name) {
     return switch (state(name)) {
       case HERE -> "в сети";
-      case ELSEWHERE -> "на сервере " + server(name);
+      case ELSEWHERE -> "сервер " + server(name);
       default -> {
         long last = lastSeen(name);
-        yield last > 0 ? "был(а) в сети " + ago(last) : null;
+        yield last > 0 ? "был(а) " + ago(last) : null;
       }
     };
   }

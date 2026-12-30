@@ -91,6 +91,10 @@ public final class LegacyImportTest {
       check(corruptBook.threads.isEmpty(), "failed parse leaves the book intact");
       Files.writeString(source, HISTORY);
       check(LegacyImport.merge(gameDir, SERVER, "Owner", corruptBook), "retry after source repair");
+      Path old = gameDir.resolve("old.json");
+      Files.writeString(old, "{\"threads\":{\"friend\":{\"name\":\"Friend\",\"unread\":1,\"messages\":[]}}}");
+      var thread = Store.load(old, new Store.Book()).threads.get("friend");
+      check("".equals(thread.note) && "".equals(thread.draft) && thread.unread == 1 && thread.later.isEmpty(), "fields missing from an old file keep defaults");
       System.out.println("LegacyImportTest passed");
     } finally {
       try (var paths = Files.walk(gameDir)) {

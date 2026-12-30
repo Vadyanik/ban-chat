@@ -22,7 +22,16 @@ final class Store {
         heads = true,
         hideChat,
         discreet,
-        compact;
+        compact,
+        profile = true,
+        jumbo = true,
+        dnd;
+    /** Index in {@link BanChat#SOUNDS}. */
+    int tone;
+    /** Colour theme and interface size step (-1, 0, 1). */
+    int theme, uiScale;
+    /** Recently used symbols, newest first. */
+    List<String> recent = new ArrayList<>();
     int cooldownMillis = 1500, maxMessages = 1000, popupSeconds = 5;
     List<String> mask = new ArrayList<>();
     Voice.Options voice = new Voice.Options();
@@ -44,10 +53,16 @@ final class Store {
   }
 
   static class ThreadData {
-    String name, draft = "";
+    String name, draft = "", note = "";
     int unread;
-    boolean pinned, muted, archived;
+    /** {@code watch}: tell when the player comes online. */
+    boolean pinned, muted, archived, watch;
+    /** Messages to send when the player joins the server. */
+    List<String> later = new ArrayList<>();
     List<Message> messages = new ArrayList<>();
+
+    /** For Gson: without it, fields missing from an older file would load as null. */
+    ThreadData() {}
 
     ThreadData(String name) {
       this.name = name;
@@ -73,6 +88,8 @@ final class Store {
     long time = System.currentTimeMillis();
     String text;
     boolean out, pending, star, failed;
+    /** When to remind about this message (epoch ms), 0 for never. */
+    long remind;
 
     Message(String text, boolean out, boolean pending) {
       this.text = text;

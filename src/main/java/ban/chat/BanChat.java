@@ -37,7 +37,12 @@ public final class BanChat implements ClientModInitializer {
   static long nextSend;
   static KeyMapping key;
   static Message lastCommand;
-  static long until;
+  static long until, noticeAt;
+
+  /** A message waiting for the pause between sends. */
+  record Queued(String peer, String text) {}
+
+  static final List<Queued> outbox = new ArrayList<>();
   private int ticks;
 
   static Minecraft mc() {
@@ -48,9 +53,24 @@ public final class BanChat implements ClientModInitializer {
     return mc().getUser().getName();
   }
 
+  private static Set<String> tab = Set.of();
+  private static Object tabOf;
+  private static long tabAt;
+
+  /** Whether the player is in Tab. The list is read twice a second, not for every nick drawn. */
   static boolean online(String name) {
-    return mc().getConnection() != null
-        && mc().getConnection().getListedOnlinePlayers().stream().anyMatch(p->p.getProfile().name().equalsIgnoreCase(name));
+    var connection = mc().getConnection();
+    long now = System.currentTimeMillis();
+    if (connection != tabOf || now - tabAt > 500) {
+      tabOf = connection;
+      tabAt = now;
+      Set<String> names = new HashSet<>();
+      if (connection != null)
+        for (var p : connection.getListedOnlinePlayers())
+          names.add(p.getProfile().name().toLowerCase(Locale.ROOT));
+      tab = names;
+    }
+    return tab.contains(name.toLowerCase(Locale.ROOT));
   }
 
   static boolean nearby(String name) {
@@ -68,6 +88,7 @@ public final class BanChat implements ClientModInitializer {
   static void status(String s) {
     notice = s;
     noticeFrom = "";
+    noticeAt = System.currentTimeMillis();
     until = System.currentTimeMillis() + Math.clamp(opts.popupSeconds, 2, 30) * 1000L;
   }
 
@@ -81,15 +102,55 @@ public final class BanChat implements ClientModInitializer {
     return s.matches("[a-zA-Z0-9_]{1,16}");
   }
 
+  static final String[] SOUNDS = {"Опыт", "Колокол", "Кристалл", "Пузырь"};
+
+  /** Plays the chosen notification sound. */
+  static void ring() {
+    mc().getSoundManager().play(switch (opts.tone) {
+      case 1 -> SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, 1.2f);
+      case 2 -> SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 1);
+      case 3 -> SimpleSoundInstance.forUI(SoundEvents.BUBBLE_POP, 1, 1);
+      default -> SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f);
+    });
+  }
+
+  /** Why this text cannot be sent as is, or null if it can. */
+  static String problem(String peer, String text) {
+    if (!valid(peer)) return "Неверный ник: " + peer;
+    if (!book.command.matches("[a-zA-Z0-9_:-]+")) return "Проверьте команду ЛС в настройках";
+    if (mc().getConnection() == null) return "Вы не на сервере";
+    if (text.matches("(?s).*[\\p{Cntrl}§].*")) return "В тексте есть символы, которые сервер не примет";
+    if (text.isBlank()) return "Сообщение пустое";
+    if (book.command.length() + peer.length() + text.strip().length() + 2 > 255) return "Сообщение слишком длинное";
+    return null;
+  }
+
+  /** Sends now, or as soon as the pause between messages is over. */
+  static void enqueue(String peer, String text) {
+    outbox.add(new Queued(peer, text));
+    pump();
+  }
+
+  static void pump() {
+    if (outbox.isEmpty() || nextSend - System.nanoTime() > 0) return;
+    Queued q = outbox.removeFirst();
+    if (!send(q.peer, q.text)) restore(q);
+  }
+
+  /** Puts an unsent message back into the draft, so nothing typed is ever lost. */
+  private static void restore(Queued q) {
+    ThreadData t = book.thread(q.peer);
+    String text = q.text.replace(" ↵ ", "\n");
+    t.draft = t.draft.isBlank() ? text : text + "\n" + t.draft;
+    dirty = true;
+    if (mc().gui.screen() instanceof Inbox i && i.active == t) i.input.setValue(t.draft);
+  }
+
   static boolean send(String peer, String text) {
     String command = book.command + " " + peer + " " + text.strip();
-    if (!valid(peer)
-        || !book.command.matches("[a-zA-Z0-9_:-]+")
-        || mc().getConnection() == null
-        || command.length() > 255
-        || command.matches("(?s).*[\\p{Cntrl}§].*")
-        || text.isBlank()) {
-      status("Проверьте ник, команду и длину сообщения");
+    String problem = problem(peer, text);
+    if (problem != null) {
+      status(problem);
       return false;
     }
     long now = System.nanoTime();
@@ -112,7 +173,7 @@ public final class BanChat implements ClientModInitializer {
         peer,
         opts.voice,
         text -> {
-          if (connection == mc().getConnection() && nearby(peer)) send(peer, text);
+          if (connection == mc().getConnection() && nearby(peer)) enqueue(peer, text);
           else status("Игрок уже недоступен");
         },
         BanChat::status);
@@ -144,13 +205,11 @@ public final class BanChat implements ClientModInitializer {
       if (!(mc().gui.screen() instanceof Inbox i && i.reading(t))) {
         t.unread++;
         if (!t.muted) {
-          if (opts.popups) {
+          if (opts.popups && !opts.dnd) {
             status(opts.discreet ? "Новое личное сообщение" : filtered(r.text()));
             if (!opts.discreet) noticeFrom = t.name;
           }
-          if (opts.sound)
-            mc().getSoundManager()
-                .play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f));
+          if (opts.sound && !opts.dnd) ring();
         }
       }
     }
@@ -180,6 +239,7 @@ public final class BanChat implements ClientModInitializer {
   public void onInitializeClient() {
     opts = Store.load(settings, new Options());
     if (!Files.exists(settings)) Store.save(settings, opts);
+    Ui.theme(opts.theme);
     heads = new Heads(root.resolve("heads"));
     key =
         KeyMappingHelper.registerKeyMapping(
@@ -189,7 +249,7 @@ public final class BanChat implements ClientModInitializer {
           if (screen instanceof ChatScreen && opts.chatButton)
             Screens.getWidgets(screen)
                 .add(
-                    new Sprite.ChatButton(4, 4, () -> client.gui.setScreen(new Inbox())));
+                    new Hud.ChatButton(4, 4, () -> client.gui.setScreen(new Inbox(""))));
         });
     ClientPlayConnectionEvents.JOIN.register(
         (listener, sender, client) -> {
@@ -215,6 +275,9 @@ public final class BanChat implements ClientModInitializer {
         });
     ClientPlayConnectionEvents.DISCONNECT.register(
         (l, c) -> {
+          for (Queued q : outbox.reversed()) restore(q);
+          outbox.clear();
+          Later.reset();
           save();
           file = null;
           book = new Book();
@@ -234,13 +297,16 @@ public final class BanChat implements ClientModInitializer {
     ClientTickEvents.END_CLIENT_TICK.register(
         c -> {
           while (key.consumeClick())
-            if (c.player != null && c.gui.screen() == null) c.gui.setScreen(new Inbox());
+            if (c.player != null && c.gui.screen() == null)
+              c.gui.setScreen(new Inbox(until > System.currentTimeMillis() ? noticeFrom : ""));
+          pump();
           Voice.tick();
           PepeLand.tick();
           Friends.tick();
           Site.tick();
           if (++ticks % 40 == 0) {
             Presence.tick();
+            Later.tick();
             save();
           }
         });
@@ -297,7 +363,7 @@ public final class BanChat implements ClientModInitializer {
           if (mc().gui.screen() instanceof Inbox) return;
           int n =
               book.threads.values().stream().filter(t -> !t.muted).mapToInt(t -> t.unread).sum();
-          Sprite.hud(g, n, opts.counter && n > 0 && !(mc().gui.screen() instanceof ChatScreen));
+          Hud.draw(g, n, opts.counter && n > 0 && !(mc().gui.screen() instanceof ChatScreen));
         });
   }
 }
